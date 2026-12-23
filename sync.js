@@ -1,190 +1,245 @@
 (() => {
   'use strict';
+
   const $ = id => document.getElementById(id);
   const status = text => { $('cloudStatus').textContent = text; };
   const url = typeof SUPABASE_URL === 'string' ? SUPABASE_URL : '';
   const key = typeof SUPABASE_KEY === 'string' ? SUPABASE_KEY : '';
-  if (!url || !key || !window.supabase) {
-    status('Cloud library or configuration unavailable. Local lists still work.');
+  if (!url || !key || !window.supabase || !window.MyListsBridge) {
+    status('Offline: cloud library, configuration or app bridge missing. Local lists are safe.');
     return;
   }
+
   const client = window.supabase.createClient(url, key);
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const json = value => JSON.stringify(value);
+  const local = () => window.MyListsBridge.getLocal();
   let user = null;
   let baseline = null;
-  let cloudRowId = null;
-  let dirty = false;
-  let busy = false;
-  let ready = false;
+  let rowId = null;
+  let active = false;
   let paused = false;
-  let timer = null;
-  let epoch = 0;
-  const clone = obj => JSON.parse(JSON.stringify(obj));
-  const serialize = obj => JSON.stringify(obj);
-  const local = () => window.MyListsBridge.getLocal();
+  let busy = false;
+  let dirty = false;
+  let generation = 0;
+  let retryTimer = null;
 
-  function showAuth() {
+  function baselineKey() {
+    return 'my-lists-v5-sync-base:' + url + ':' + user.id;
+  }
+  function getSavedBaseline() {
+    try { return JSON.parse(localStorage.getItem(baselineKey())); }
+    catch (_) { return null; }
+  }
+  function setBaseline(row) {
+    rowId = row?.id ?? null;
+    baseline = row ? copy(row.list_data) : null;
+    if (row) localStorage.setItem(baselineKey(), json(baseline));
+  }
+  function displayAuth() {
     $('loggedOut').hidden = !!user;
     $('loggedIn').hidden = !user;
     $('accountName').textContent = user ? 'Signed in: ' + user.email : '';
   }
   async function readCloud() {
-    const result = await client.from('user_lists')
+    const { data, error } = await client.from('user_lists')
       .select('id,list_data').eq('user_id', user.id).maybeSingle();
-    if (result.error) throw result.error;
-    return result.data;
+    if (error) throw error;
+    return data;
   }
-  function remember(row) {
-    cloudRowId = row ? row.id : null;
-    baseline = row ? clone(row.list_data) : null;
+  function conflict(reason) {
+    paused = true;
+    active = false;
+    status('Conflict: ' + reason + ' Export a backup before choosing Load cloud lists or Upload this device’s lists.');
   }
+
   async function initialise() {
-    const ticket = ++epoch;
-    ready = false;
+    const token = ++generation;
+    active = false;
     dirty = false;
     paused = false;
-    remember(null);
-    if (!user) { showAuth(); status('Signed out. Local lists are available.'); return; }
-    showAuth();
-    status('Checking cloud data...');
+    displayAuth();
+    if (!user) {
+      baseline = null;
+      status('Signed out. Local lists remain available.');
+      return;
+    }
+    status('Checking cloud...');
+    try {
+      const saved = getSavedBaseline();
+      const row = await readCloud();
+      if (token !== generation) return;
+      if (!row) {
+        status('No cloud lists yet. Export a backup, then Upload this device’s lists.');
+        return;
+      }
+      setBaseline(row);
+      const onDevice = json(local());
+      const inCloud = json(row.list_data);
+      if (onDevice === inCloud) {
+        active = true;
+        status('Connected: local and cloud lists match. Automatic sync is active.');
+      } else if (saved && json(saved) === onDevice) {
+        // The device has not changed since the last successful sync.
+        window.MyListsBridge.loadRemote(row.list_data);
+        active = true;
+        status('Connected: updated from cloud. Automatic sync is active.');
+      } else if (saved && json(saved) === inCloud) {
+        // Offline changes can be uploaded after checking cloud is unchanged.
+        active = true;
+        dirty = true;
+        status('Connected: saving changes made on this device...');
+        schedule();
+      } else if (saved) {
+        conflict('both copies changed since the last successful sync.');
+      } else {
+        status('Cloud lists found. Export a backup, then select Load cloud lists to connect this device.');
+      }
+    } catch (error) {
+      status('Offline: cloud read failed: ' + error.message + '. Local lists remain available.');
+    }
+  }
+
+  async function loadCloud() {
+    if (!user || busy) return;
+    if (!confirm('Replace this device’s lists with the cloud copy? Export a backup first.')) return;
+    busy = true;
     try {
       const row = await readCloud();
-      if (ticket !== epoch) return;
-      remember(row);
-      if (row) {
-        // Never overwrite local data without consent during initial migration.
-        status('Cloud lists found. Select Load cloud lists to use them here, or export a backup first.');
-      } else {
-        status('No cloud lists yet. Export a backup, then select Upload this device’s lists once.');
-      }
-    } catch (error) { status('Cloud read failed: ' + error.message); }
-  }
-  async function uploadFirst() {
-    if (!user || busy) return;
-    if (!confirm('Replace cloud data with THIS device’s lists? Back up both devices first.')) return;
-    busy = true;
-    const ticket = epoch;
-    try {
-      const latest = await readCloud();
-      if (ticket !== epoch) return;
-      if (latest && !confirm('Cloud data already exists. Overwrite it with this device’s lists?')) return;
-      const payload = clone(local());
-      const result = await client.from('user_lists').upsert(
-        { user_id: user.id, list_data: payload }, { onConflict: 'user_id' }
-      ).select('id,list_data').single();
-      if (result.error) throw result.error;
-      remember(result.data);
-      ready = true;
-      dirty = serialize(local()) !== serialize(payload);
+      if (!row?.list_data) throw Error('No cloud lists found');
+      window.MyListsBridge.loadRemote(row.list_data);
+      setBaseline(row);
+      active = true;
       paused = false;
-      status('Cloud connected. Changes will sync automatically while online.');
+      dirty = false;
+      status('Connected: cloud lists loaded. Automatic sync is active.');
+    } catch (error) { status('Load failed: ' + error.message); }
+    finally { busy = false; }
+  }
+
+  async function uploadDevice() {
+    if (!user || busy) return;
+    if (!confirm('Replace the cloud copy with THIS device’s lists? Export backups first.')) return;
+    busy = true;
+    try {
+      const row = await readCloud();
+      if (row && !confirm('Cloud data exists. Overwrite it with this device’s lists?')) return;
+      const snapshot = copy(local());
+      const { data, error } = await client.from('user_lists')
+        .upsert({ user_id: user.id, list_data: snapshot }, { onConflict: 'user_id' })
+        .select('id,list_data').single();
+      if (error) throw error;
+      setBaseline(data);
+      active = true;
+      paused = false;
+      dirty = json(local()) !== json(snapshot);
+      status('Connected: uploaded to cloud. Automatic sync is active.');
     } catch (error) { status('Upload failed: ' + error.message); }
     finally { busy = false; if (dirty) schedule(); }
   }
-  async function loadCloud() {
-    if (!user || busy) return;
-    if (!confirm('Replace this device’s lists with the cloud copy? Export a local backup first.')) return;
-    busy = true;
-    try {
-      const row = await readCloud();
-      if (!row || !row.list_data) throw Error('No cloud data found');
-      window.MyListsBridge.loadRemote(row.list_data);
-      remember(row);
-      ready = true;
-      dirty = false;
-      paused = false;
-      status('Cloud connected. Automatic synchronisation is active.');
-    } catch (error) { status('Could not load cloud lists: ' + error.message); }
-    finally { busy = false; }
-  }
+
   function schedule() {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(flush, 1000);
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(flush, 1200);
   }
   async function flush() {
-    if (!user || !ready || paused || busy || !dirty) return;
+    if (!user || !active || paused || busy || !dirty) return;
     busy = true;
-    const ticket = epoch;
+    const token = generation;
     try {
-      // Read before writing to avoid silently overwriting a changed cloud copy.
-      const remote = await readCloud();
-      if (ticket !== epoch) return;
-      if (!remote || serialize(remote.list_data) !== serialize(baseline)) {
-        paused = true;
-        status('Sync paused: cloud data changed elsewhere. Export this device’s backup, then choose Load cloud lists or Upload this device’s lists.');
+      const row = await readCloud();
+      if (token !== generation) return;
+      if (!row || json(row.list_data) !== json(baseline)) {
+        conflict('cloud changed before your local changes could be saved.');
         return;
       }
-      const snapshot = clone(local());
-      const result = await client.from('user_lists')
-        .update({ list_data: snapshot }).eq('user_id', user.id).eq('id', cloudRowId)
+      const snapshot = copy(local());
+      const { data, error } = await client.from('user_lists')
+        .update({ list_data: snapshot })
+        .eq('id', rowId).eq('user_id', user.id)
         .select('id,list_data').single();
-      if (result.error) throw result.error;
-      remember(result.data);
-      dirty = serialize(local()) !== serialize(snapshot);
+      if (error) throw error;
+      setBaseline(data);
+      dirty = json(local()) !== json(snapshot);
       status('Saved to cloud.');
-    } catch (error) { status('Cloud save failed. Local changes kept: ' + error.message); }
-    finally { busy = false; if (dirty && !paused && ticket === epoch) schedule(); }
+    } catch (error) {
+      status('Offline: cloud save failed. Changes are kept locally: ' + error.message);
+    } finally {
+      busy = false;
+      if (dirty && active && !paused && token === generation) schedule();
+    }
   }
-  async function poll() {
-    if (!user || !ready || busy || dirty || paused) return;
+  async function checkUpdates() {
+    if (!user || !active || busy || paused) return;
+    if (dirty) { schedule(); return; }
     busy = true;
-    const ticket = epoch;
+    const token = generation;
     try {
-      const remote = await readCloud();
-      if (ticket !== epoch) return;
-      if (remote && serialize(remote.list_data) !== serialize(baseline)) {
-        // Do not discard unsynchronised local changes.
-        if (serialize(local()) !== serialize(baseline)) {
-          paused = true;
-          status('Sync paused due to changes on both devices. Export a backup before choosing a copy.');
-        } else {
-          window.MyListsBridge.loadRemote(remote.list_data);
-          remember(remote);
-          status('Updated from cloud.');
-        }
+      const row = await readCloud();
+      if (token !== generation) return;
+      if (!row || json(row.list_data) === json(baseline)) return;
+      if (json(local()) !== json(baseline)) {
+        conflict('unsaved local and cloud changes were detected.');
+        return;
       }
-    } catch (error) { status('Cloud check failed: ' + error.message); }
-    finally { busy = false; }
+      window.MyListsBridge.loadRemote(row.list_data);
+      setBaseline(row);
+      status('Connected: updated from cloud.');
+    } catch (error) {
+      status('Offline: could not check for updates. Local lists are available.');
+    } finally { busy = false; }
   }
+
   window.MyListsSync = {
     localChanged: () => {
-      if (!ready || !user) return;
+      if (!user || !active || paused) return;
       dirty = true;
-      status('Local change saved; synchronising...');
+      status('Saving to cloud...');
       schedule();
     }
   };
-  async function authenticate(create) {
+
+  async function authenticate(signUp) {
     const email = $('cloudEmail').value.trim();
     const password = $('cloudPassword').value;
-    if (!email || password.length < 12) { status('Enter your email and a password of at least 12 characters.'); return; }
+    if (!email || password.length < 12) {
+      status('Enter your email and a password of at least 12 characters.');
+      return;
+    }
     try {
-      const response = create
+      const { error } = signUp
         ? await client.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
         : await client.auth.signInWithPassword({ email, password });
-      if (response.error) throw response.error;
+      if (error) throw error;
       $('cloudPassword').value = '';
-      status(create ? 'Check your email for a confirmation link, then sign in.' : 'Signed in.');
+      if (signUp) status('Check your email for a confirmation link, then sign in.');
     } catch (error) { status('Authentication failed: ' + error.message); }
   }
-  $('signUp').onclick = () => authenticate(true);
   $('signIn').onclick = () => authenticate(false);
-  $('uploadFirst').onclick = uploadFirst;
+  $('signUp').onclick = () => authenticate(true);
   $('loadCloud').onclick = loadCloud;
+  $('uploadFirst').onclick = uploadDevice;
   $('signOut').onclick = async () => {
-    if (dirty && !confirm('Local changes may not have synced. Sign out anyway?')) return;
+    if (dirty && !confirm('Changes may not have synced. Sign out anyway?')) return;
     await client.auth.signOut();
   };
+
   client.auth.onAuthStateChange((_event, session) => {
     const next = session?.user || null;
     if (next?.id !== user?.id) {
       user = next;
-      // Defer database calls outside auth callbacks.
       setTimeout(initialise, 0);
     }
   });
   client.auth.getSession().then(({ data }) => {
-    if (data.session?.user && !user) { user = data.session.user; initialise(); }
-    else showAuth();
+    if (data.session?.user && !user) {
+      user = data.session.user;
+      initialise();
+    } else displayAuth();
   });
-  setInterval(poll, 12000);
+  setInterval(checkUpdates, 12000);
+  window.addEventListener('online', () => {
+    if (dirty) schedule();
+    else checkUpdates();
+  });
 })();
