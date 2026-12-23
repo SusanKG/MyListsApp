@@ -1,18 +1,23 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #f1f5fa; color: #1b2d42; font: 17px system-ui, sans-serif; }
 main { max-width: 760px; margin: auto; padding: 16px; }
-header, section { border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+header, section { padding: 18px; border-radius: 14px; margin-bottom: 14px; }
 header { background: #173e73; color: white; }
 section { background: white; box-shadow: 0 2px 8px #1b2d4210; }
 h1, h2 { margin-top: 0; }
-.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-button, input, select { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid #9eacbd; max-width: 100%; }
-button { background: #18569f; color: white; border: 0; min-height: 44px; cursor: pointer; }
-button.danger { background: #a32e3c; }
-input:not([type]), input[type="text"] { flex: 1; min-width: 180px; }
-label { display: inline-block; margin: 10px 5px 5px 0; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+button, input, select { font: inherit; padding: 10px; border: 1px solid #a0adbf; border-radius: 8px; max-width: 100%; }
+button { color: white; background: #18569f; border: 0; min-height: 44px; cursor: pointer; }
+button.secondary { color: #183e72; background: #e5edf8; }
+button.danger { background: #a52d3d; }
+#entry { flex: 1; min-width: 170px; }
+label { display: inline-flex; align-items: center; gap: 5px; margin: 8px 0; }
+input[type=checkbox] { width: 22px; height: 22px; }
 ul { list-style: none; padding: 0; }
-li { border-bottom: 1px solid #dce3ec; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+li, .item { border-bottom: 1px solid #dce3ec; padding: 10px 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.item label { flex: 1; }
+.item.done .item-name { text-decoration: line-through; color: #738195; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.hint { color: #526479; font-size: .9em; }
-#message, #status { font-weight: 600; }
+.group-title { margin: 18px 0 4px; padding: 6px; border-radius: 6px; background: #e5edf8; }
+.hint { font-size: .9em; color: #53667c; }
+#status, #message { font-weight: 600; }

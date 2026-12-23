@@ -2,41 +2,49 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My Lists Version 3</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My Lists Version 4</title>
   <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
 <main>
-  <header><h1>My Lists</h1><p>Speak or type to manage your lists.</p></header>
-  
+  <header><h1>My Lists</h1><p>Shopping lists with voice, aisles and tick-off.</p></header>
   <section>
-    <h2>Choose a list</h2>
+    <h2>Your lists</h2>
     <div class="row"><select id="lists" aria-label="Current list"></select><button id="newList">New list</button><button id="renameList">Rename</button><button id="deleteList" class="danger">Delete list</button></div>
   </section>
-  
   <section>
-    <h2>Voice control</h2>
-    <div class="row"><button id="start">Start listening</button><button id="stop">Stop listening</button><label><input type="checkbox" id="speak" checked> Spoken responses</label></div>
+    <h2>Voice commands</h2>
+    <div class="row"><button id="start">Start listening</button><button id="stop" class="secondary">Stop listening</button><label><input type="checkbox" id="speak"> Speak responses</label></div>
     <p id="status" role="status">Not listening</p>
-    <p class="hint">Try “Add soap”, “Soap is in aisle eight”, “Forget sugar”, “Open shopping”, or “Read my list”. Safari may stop listening and require another tap.</p>
+    <p class="hint">Say “Add soap”, “Bought soap”, “Uncheck soap”, “Forget sugar”, “Open shopping”, “Sort by aisle” or “Clear completed”. On iPad, you may need to tap Start again.</p>
   </section>
-  
   <section>
-    <h2>Type an entry or command</h2>
-    <form id="entryForm" class="row"><input id="entry" aria-label="Entry or command" placeholder="Add soap" required><button>Add / Run</button></form>
-    <label for="ask">When an aisle is unknown</label>
+    <h2>Add an item or type a command</h2>
+    <form id="entryForm" class="row"><input id="entry" required aria-label="Entry or command" placeholder="Add soap"><button>Add / Run</button></form>
+    <label for="ask">Unknown aisle</label>
     <select id="ask"><option value="later">Add now, fill in later</option><option value="now">Ask immediately</option></select>
     <p id="message" role="status" aria-live="polite"></p>
   </section>
- 
-  <section><h2>Current entries</h2><button id="sort">Sort by aisle</button><ul id="items"></ul></section>
-  
-  <section><h2>Learned aisles</h2><p class="hint">Edit or forget incorrect information here. Removing a shopping entry does not forget its aisle.</p><ul id="references"></ul></section>
-  
-  <section><h2>Backup</h2><button id="export">Export backup</button><label for="import">Import backup (replaces all lists)</label><input id="import" type="file" accept=".json,application/json"><p class="hint">Data is stored on this device, not on GitHub. Export backups regularly.</p></section>
-
+  <section>
+    <h2>Current entries</h2>
+    <div class="row"><button id="sort">Sort by aisle</button><label><input type="checkbox" id="group"> Group by aisle</label><label><input type="checkbox" id="hide"> Hide completed</label></div>
+    <div id="items"></div>
+    <button id="clear" class="danger">Clear completed items</button>
+  </section>
+  <section>
+    <h2>Learned aisles</h2>
+    <p class="hint">Edit or delete incorrect associations. Removing an item does not erase its learned aisle.</p>
+    <ul id="references"></ul>
+  </section>
+  <section>
+    <h2>Backup</h2>
+    <button id="export">Export backup</button>
+    <label for="import">Import backup (replaces existing lists)</label>
+    <input type="file" id="import" accept=".json,application/json">
+    <p class="hint">Saved locally on this device. GitHub hosts the program, not your data. Export backups regularly.</p>
+  </section>
 </main>
 </body>
 </html>
