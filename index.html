@@ -3,48 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>My Lists Version 4</title>
+  <title>My Lists Version 4 - Print Edition</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
 <main>
-  <header><h1>My Lists</h1><p>Shopping lists with voice, aisles and tick-off.</p></header>
+  <header><h1>My Lists</h1><p>Voice and typed shopping lists</p></header>
   <section>
     <h2>Your lists</h2>
     <div class="row"><select id="lists" aria-label="Current list"></select><button id="newList">New list</button><button id="renameList">Rename</button><button id="deleteList" class="danger">Delete list</button></div>
   </section>
   <section>
-    <h2>Voice commands</h2>
-    <div class="row"><button id="start">Start listening</button><button id="stop" class="secondary">Stop listening</button><label><input type="checkbox" id="speak"> Speak responses</label></div>
+    <h2>Voice control</h2>
+    <div class="row"><button id="start">Start listening</button><button id="stop">Stop listening</button><label><input type="checkbox" id="speak"> Spoken responses</label></div>
     <p id="status" role="status">Not listening</p>
-    <p class="hint">Say “Add soap”, “Bought soap”, “Uncheck soap”, “Forget sugar”, “Open shopping”, “Sort by aisle” or “Clear completed”. On iPad, you may need to tap Start again.</p>
+    <p class="hint">Say “Add soap”, “Bought soap”, “Uncheck soap”, “Soap is in aisle eight”, “Forget sugar”, “Open shopping”, “Read my list” or “Clear completed”. On iPad you may need to tap Start again.</p>
   </section>
   <section>
-    <h2>Add an item or type a command</h2>
+    <h2>Type an item or command</h2>
     <form id="entryForm" class="row"><input id="entry" required aria-label="Entry or command" placeholder="Add soap"><button>Add / Run</button></form>
-    <label for="ask">Unknown aisle</label>
-    <select id="ask"><option value="later">Add now, fill in later</option><option value="now">Ask immediately</option></select>
+    <label for="ask">Unknown aisle</label><select id="ask"><option value="later">Add now, fill in later</option><option value="now">Ask immediately</option></select>
     <p id="message" role="status" aria-live="polite"></p>
   </section>
   <section>
     <h2>Current entries</h2>
     <div class="row"><button id="sort">Sort by aisle</button><label><input type="checkbox" id="group"> Group by aisle</label><label><input type="checkbox" id="hide"> Hide completed</label></div>
     <div id="items"></div>
-    <button id="clear" class="danger">Clear completed items</button>
+    <div class="row"><button id="clear" class="danger">Clear completed</button><button id="printList">Print List</button></div>
+    <p class="hint">Print List includes only outstanding items, sorted by aisle, with tick boxes. Printing never changes your saved list.</p>
   </section>
-  <section>
-    <h2>Learned aisles</h2>
-    <p class="hint">Edit or delete incorrect associations. Removing an item does not erase its learned aisle.</p>
-    <ul id="references"></ul>
-  </section>
-  <section>
-    <h2>Backup</h2>
-    <button id="export">Export backup</button>
-    <label for="import">Import backup (replaces existing lists)</label>
-    <input type="file" id="import" accept=".json,application/json">
-    <p class="hint">Saved locally on this device. GitHub hosts the program, not your data. Export backups regularly.</p>
-  </section>
+  <section><h2>Learned aisles</h2><ul id="references"></ul></section>
+  <section><h2>Backup</h2><button id="export">Export backup</button><label for="import">Import backup (replaces existing lists)</label><input type="file" id="import" accept=".json,application/json"><p class="hint">Your data is stored in this browser, not on GitHub. Export backups regularly.</p></section>
 </main>
+<div id="printSheet" aria-hidden="true">
+  <h1 id="printTitle"></h1>
+  <p id="printDate"></p>
+  <table><thead><tr><th>✓</th><th>Item</th><th>Aisle</th></tr></thead><tbody id="printRows"></tbody></table>
+</div>
 </body>
 </html>
