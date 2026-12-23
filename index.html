@@ -5,11 +5,28 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>My Lists Version 4 - Print Edition</title>
   <link rel="stylesheet" href="style.css">
+  <script src="supabase-config.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="sync.js" defer></script>
 </head>
 <body>
 <main>
   <header><h1>My Lists</h1><p>Voice and typed shopping lists</p></header>
+  <section id="cloudPanel">
+    <h2>Cloud synchronisation</h2>
+    <p class="hint">Sign in with the same email and password on both devices. Export a backup before your first cloud upload.</p>
+    <div id="loggedOut">
+      <label>Email <input id="cloudEmail" type="email" autocomplete="email"></label>
+      <label>Password <input id="cloudPassword" type="password" autocomplete="current-password" minlength="12"></label>
+      <div class="row"><button id="signIn">Sign in</button><button id="signUp">Create account</button></div>
+    </div>
+    <div id="loggedIn" hidden>
+      <p id="accountName"></p>
+      <div class="row"><button id="uploadFirst">Upload this device's lists</button><button id="loadCloud">Load cloud lists</button><button id="signOut">Sign out</button></div>
+    </div>
+    <p id="cloudStatus" role="status" aria-live="polite">Not connected. Your local lists remain available.</p>
+  </section>
   <section>
     <h2>Your lists</h2>
     <div class="row"><select id="lists" aria-label="Current list"></select><button id="newList">New list</button><button id="renameList">Rename</button><button id="deleteList" class="danger">Delete list</button></div>

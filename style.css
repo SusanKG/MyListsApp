@@ -35,3 +35,7 @@ li, .item { border-bottom: 1px solid #dce3ec; padding: 10px 0; display: flex; al
   #printSheet tr { break-inside: avoid; }
   .print-box { display: inline-block; width: 5mm; height: 5mm; border: 1px solid black; }
 }
+
+#cloudPanel input[type=email], #cloudPanel input[type=password] { width: min(100%, 320px); }
+#cloudStatus { font-weight: 600; }
+[hidden] { display: none !important; }
