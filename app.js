@@ -21,7 +21,7 @@
   let speaking = false;
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    try { localStorage.setItem(KEY, JSON.stringify(data)); window.MyListsSync?.localChanged(data); }
     catch (_) { message('Saving failed. Export a backup.'); }
   }
   function message(text) { $('message').textContent = text; }
@@ -337,5 +337,18 @@
       $('status').textContent = 'Not listening';
     };
   }
+  // Remote updates enter through this bridge without triggering a cloud upload.
+  window.MyListsBridge = {
+    getLocal: () => JSON.parse(JSON.stringify(data)),
+    loadRemote: incoming => {
+      if (!incoming || !Array.isArray(incoming.lists) || !incoming.lists.length) throw Error('Invalid cloud data');
+      data = incoming;
+      data.view ||= { group: false, hide: false };
+      for (const list of data.lists) { list.completed ||= {}; list.refs ||= {}; }
+      pending = null;
+      localStorage.setItem(KEY, JSON.stringify(data));
+      render();
+    }
+  };
   render();
 })();
